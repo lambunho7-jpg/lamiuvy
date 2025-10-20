@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Trái tim bay bổng – 20/10</title>
+<style>
+  :root{
+    --bg:#0a0c1a;
+    --fg:#ffffff;
+    --accent:#ff4d8d;
+  }
+  html,body{
+    height:100%;
+    margin:0;
+    background: radial-gradient(1200px 800px at 70% 20%, #1b1e33 0%, #0d1022 40%, #070913 70%, #04060c 100%) fixed;
+    overflow:hidden;
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    color:var(--fg);
+  }
+  canvas#bg{ position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .overlay{
+    position:fixed; inset:0; display:grid; place-items:center; pointer-events:none;
+    padding:24px;
+  }
+  .card{
+    pointer-events:auto;
+    backdrop-filter: blur(8px) saturate(120%);
+    background: rgba(10,12,26,.35);
+    border: 1px solid rgba(255,255,255,.12);
+    box-shadow: 0 20px 60px rgba(0,0,0,.45), inset 0 0 40px rgba(255, 77, 141, .08);
+    border-radius: 24px;
+    padding: 28px 28px 22px;
+    max-width: 780px;
+    text-align:center;
+  }
+  .title{
+    font-size: clamp(24px, 5vw, 44px);
+    letter-spacing:.5px;
+    line-height:1.15;
+    margin:0 0 10px;
+    text-shadow: 0 0 16px rgba(255,77,141,.55), 0 0 32px rgba(120,190,255,.35);
+  }
+  .wish{
+    font-size: clamp(14px, 2.5vw, 18px);
+    opacity:.96;
+    margin: 8px 0 0;
+  }
+  .glow-line{
+    height:1px; width:100%;
+    background: linear-gradient(90deg, transparent, rgba(255,77,141,.7), rgba(120,190,255,.7), transparent);
+    filter: blur(0.4px);
+    margin: 12px 0 8px;
+    opacity:.9;
+  }
+  .sub{
+    font-size: 12px; opacity:.75; margin-top:10px; user-select:none;
+  }
+  /* Floating shimmer around the card */
+  .halo{
+    position:absolute; inset:-40px; border-radius:32px; z-index:-1;
+    background:
+      radial-gradient(420px 120px at 20% 10%, rgba(255,77,141,.15), transparent 60%),
+      radial-gradient(240px 140px at 80% 30%, rgba(120,190,255,.16), transparent 60%),
+      radial-gradient(200px 140px at 50% 85%, rgba(255,200,120,.12), transparent 60%);
+    filter: blur(8px);
+    animation: float 8s ease-in-out infinite;
+    pointer-events:none;
+  }
+  @keyframes float {
+    0%,100% { transform: translateY(0px) }
+    50%     { transform: translateY(-6px) }
+  }
+  .badge{
+    display:inline-flex; gap:8px; align-items:center; justify-content:center;
+    font-size:12px; padding:6px 10px; border-radius:999px;
+    border:1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05);
+    margin-bottom:12px; letter-spacing:.3px;
+  }
+  .heart-emoji{ filter: drop-shadow(0 0 6px rgba(255,77,141,.75)); }
+  /* Small helper button (bottom-right) */
+  .hint{
+    position:fixed; right:14px; bottom:14px; font-size:12px; opacity:.65;
+    background: rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12);
+    padding:6px 10px; border-radius:10px; user-select:none;
+  }
+</style>
+</head>
+<body>
+  <canvas id="bg" aria-hidden="true"></canvas>
+
+  <div class="overlay" role="presentation">
+    <div class="card">
+      <div class="halo"></div>
+      <div class="badge"><span class="heart-emoji">💖</span> 20/10 – Vietnamese Women’s Day</div>
+      <h1 class="title">Gửi người thương của anh</h1>
+      <div class="glow-line"></div>
+      <p class="wish">
+        Chúc em ngày 20/10 thật rực rỡ, luôn khỏe mạnh, hạnh phúc và được yêu thương mỗi ngày.
+        Cảm ơn em vì đã đến và làm cuộc đời anh ngọt ngào hơn. Yêu em nhiều! 💗
+      </p>
+      <p class="sub">Mẹo: chạm/click để tạo thêm trái tim, kéo rê để vẽ “dải tim”.</p>
+    </div>
+  </div>
+
+  <div class="hint">Click/Chạm để tạo trái tim ✨</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('bg');
+  const ctx = canvas.getContext('2d', { alpha: true });
+
+  // Handle DPR for crisp glow
+  const state = { w: 0, h: 0, dpr: Math.min(window.devicePixelRatio || 1, 2) };
+  function resize(){
+    state.w = canvas.clientWidth;
+    state.h = canvas.clientHeight;
+    canvas.width = Math.floor(state.w * state.dpr);
+    canvas.height = Math.floor(state.h * state.dpr);
+    ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener('resize', resize, { passive:true });
+
+  // Utility: random in range
+  const R = (a,b) => a + Math.random() * (b - a);
+  const TAU = Math.PI * 2;
+
+  // Draw a heart using parametric Bezier path (size in px)
+  function drawHeartPath(x, y, size, rot=0){
+    const s = size;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    // Classic heart shape using cubic curves
+    const top = -0.25*s;
+    ctx.moveTo(0, top);
+    ctx.bezierCurveTo(0.5*s, -0.85*s, 1.35*s, -0.05*s, 0, 0.9*s);
+    ctx.bezierCurveTo(-1.35*s, -0.05*s, -0.5*s, -0.85*s, 0, top);
+    ctx.closePath();
+    ctx.restore();
+  }
+
+  // Light beams & aurora layers
+  const beams = Array.from({length: 6}).map((_,i)=>({
+    r: R(260, 520),
+    w: R(0.04, 0.12),     // angular width
+    a: R(0, TAU),
+    s: R(0.0006, 0.0015), // angular speed
+    hue: R(190, 220),     // cool blue/cyan
+    alpha: R(0.05, 0.12)
+  }));
+  const glows = Array.from({length: 4}).map(()=>({
+    x: R(0.15, 0.85), y: R(0.1, 0.9), r: R(180, 420),
+    hue: R(320, 345), alpha: R(0.08, 0.16)
+  }));
+
+  // Heart particles
+  const MAX = 220;
+  const hearts = [];
+
+  function spawnHeart(x, y, speedY){
+    const hue = Math.random() < 0.65 ? R(330, 355) : R(200, 220); // pinks + some cyans
+    hearts.push({
+      x, y,
+      vx: R(-0.25, 0.25),
+      vy: speedY ?? R(-1.8, -0.8),
+      ax: R(-0.002, 0.002),
+      ay: -R(0.0012, 0.002), // gentle upward buoyancy
+      size: R(6, 18),
+      rot: R(-0.5, 0.5),
+      rotS: R(-0.01, 0.01),
+      life: R(6, 12),
+      age: 0,
+      hue
+    });
+    if (hearts.length > MAX) hearts.splice(0, hearts.length - MAX);
+  }
+
+  // Pre-seed hearts
+  for (let i=0;i<120;i++){
+    spawnHeart(R(0, state.w), R(state.h*0.4, state.h*1.05), R(-1.6, -0.7));
+  }
+
+  // Twinkle stars
+  const stars = Array.from({length: 140}).map(()=>({
+    x: Math.random(), y: Math.random(), r: R(0.4, 1.6), t: R(0, TAU)
+  }));
+
+  // Mouse / touch input
+  let pointer = { x: state.w*0.5, y: state.h*0.6, down:false };
+  function addFromPointer(px, py){
+    for (let i=0;i<6;i++){
+      spawnHeart(px + R(-10,10), py + R(-6,6), R(-2.4, -1.0));
+    }
+  }
+  function eventPos(e){
+    if (e.touches && e.touches[0]) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    return { x: e.clientX, y: e.clientY };
+  }
+  window.addEventListener('pointerdown', e => { pointer.down = true; const p=eventPos(e); addFromPointer(p.x, p.y); }, {passive:true});
+  window.addEventListener('pointermove', e => { const p=eventPos(e); pointer.x=p.x; pointer.y=p.y; if(pointer.down) addFromPointer(p.x, p.y); }, {passive:true});
+  window.addEventListener('pointerup',   () => { pointer.down = false; }, {passive:true});
+  window.addEventListener('touchend',   () => { pointer.down = false; }, {passive:true});
+
+  // Main render loop
+  let last = performance.now();
+  function tick(now){
+    const dt = Math.min(0.035, (now - last)/1000); last = now;
+
+    // Fade the whole frame slightly for motion trails
+    ctx.clearRect(0,0,state.w,state.h);
+
+    // Background gradient (soft vignette)
+    const grd = ctx.createRadialGradient(state.w*0.7, state.h*0.2, 60, state.w*0.7, state.h*0.2, Math.hypot(state.w, state.h));
+    grd.addColorStop(0, '#121733');
+    grd.addColorStop(0.5, '#0b0f24');
+    grd.addColorStop(1, '#050710');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0,0,state.w,state.h);
+
+    // Stars / twinkles
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for(const s of stars){
+      s.t += dt * R(0.6, 1.2);
+      const alpha = 0.12 + 0.12 * (1+Math.sin(s.t*2.5)) * 0.5;
+      ctx.beginPath();
+      ctx.arc(s.x*state.w, s.y*state.h, s.r*(1+0.25*Math.sin(s.t)), 0, TAU);
+      ctx.fillStyle = `rgba(200,220,255,${alpha})`;
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Light glows (soft blobs)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const g of glows){
+      const x = g.x*state.w + Math.sin(now*0.00025 + g.x*5)*16;
+      const y = g.y*state.h + Math.cos(now*0.0002 + g.y*5)*10;
+      const rad = g.r + 18*Math.sin(now*0.0006 + g.r);
+      const rg = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      rg.addColorStop(0, `hsla(${g.hue}, 85%, 62%, ${g.alpha})`);
+      rg.addColorStop(1, `hsla(${g.hue}, 85%, 62%, 0)`);
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+
+    // Rotating light beams
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(state.w*0.5, state.h*0.6);
+    for(const b of beams){
+      b.a += b.s;
+      ctx.save();
+      ctx.rotate(b.a);
+      const grad = ctx.createLinearGradient(0,0,b.r,0);
+      grad.addColorStop(0, `hsla(${b.hue}, 80%, 55%, 0)`);
+      grad.addColorStop(0.5, `hsla(${b.hue}, 80%, 55%, ${b.alpha})`);
+      grad.addColorStop(1, `hsla(${b.hue}, 80%, 55%, 0)`);
+      ctx.fillStyle = grad;
+      const w = b.r * b.w;
+      ctx.fillRect(0, -w, b.r, w*2);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Hearts update & draw
+    for (let i=hearts.length-1;i>=0;i--){
+      const h = hearts[i];
+      h.age += dt;
+      h.vx += h.ax * dt * 60;
+      h.vy += h.ay * dt * 60;
+      h.x += h.vx * dt * 60;
+      h.y += h.vy * dt * 60;
+      h.rot += h.rotS * dt * 60;
+
+      // Recycle if out of bounds or old
+      if (h.y < -40 || h.x < -60 || h.x > state.w+60 || h.age > h.life){
+        hearts.splice(i,1);
+        continue;
+      }
+
+      // Draw glow + core
+      const t = Math.min(1, h.age / 0.8);
+      const alpha = (1 - h.age / h.life) * (0.8 + 0.2*Math.sin(h.age*2));
+      ctx.save();
+      // Soft glow
+      ctx.shadowBlur = 28 + h.size*0.8;
+      ctx.shadowColor = `hsla(${h.hue}, 90%, 60%, ${0.45*alpha})`;
+      ctx.fillStyle = `hsla(${h.hue}, 90%, ${60 + 10*Math.sin(h.age*3)}%, ${0.75*alpha})`;
+      drawHeartPath(h.x, h.y, h.size*(0.9 + 0.1*Math.sin(h.age*2.2)), h.rot + Math.sin(h.age*1.6)*0.15);
+      ctx.fill();
+      // Inner glossy highlight
+      ctx.shadowBlur = 0;
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = `hsla(${h.hue}, 100%, 85%, ${0.35*alpha*t})`;
+      drawHeartPath(h.x - h.size*0.08, h.y - h.size*0.08, h.size*0.65, h.rot);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Gentle drift source near pointer to hint interactivity
+    if (Math.random() < 0.5){
+      spawnHeart(pointer.x + R(-12,12), pointer.y + R(-8,8), R(-2.0, -0.9));
+    }
+
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
